@@ -26,7 +26,10 @@ name: CD Development
 #                      restricted to our tenant by the single-tenant backend App Registration).
 
 on:
-  push:
+  # Runs once the CI workflow finishes on main/master, instead of racing it on push.
+  workflow_run:
+    workflows: ["CI Development"]
+    types: [completed]
     branches: [main, master]
   workflow_dispatch:
 
@@ -43,10 +46,24 @@ env:
 
 jobs:
   # ============================================================================================
+  # Gate: only proceed when the triggering CI run succeeded (or this was a manual dispatch).
+  # workflow_run fires on both success and failure of CI, so this must be checked explicitly.
+  # ============================================================================================
+  gate:
+    name: Verify CI Passed
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: CI passed
+        run: echo "CI succeeded (or manual dispatch) - proceeding with deployment."
+
+  # ============================================================================================
   # Build and publish Backend (.NET) container image to Azure Container Registry (ACR)
   # ============================================================================================
   backend:
     name: Build & Push Backend
+    needs: [gate]
     runs-on: ubuntu-latest
 
     permissions:
@@ -56,6 +73,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -100,6 +119,7 @@ jobs:
   # ============================================================================================
   frontend:
     name: Build & Push Frontend
+    needs: [gate]
     runs-on: ubuntu-latest
 
     permissions:
@@ -109,6 +129,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -161,6 +183,7 @@ jobs:
   # ============================================================================================
   migrate-database:
     name: Migrate Database
+    needs: [gate]
     runs-on: ubuntu-latest
 
     permissions:
@@ -179,6 +202,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
