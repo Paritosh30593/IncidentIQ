@@ -26,10 +26,10 @@ namespace IC.Infrastructure.Repositories.Query
 
             string Sql = @"
                 SELECT DISTINCT p.[Key]
-                FROM [UserRole] ur
-                INNER JOIN [User] u ON u.Id = ur.UserId
-                INNER JOIN [RolePermission] rp ON rp.RoleId = ur.RoleId
-                INNER JOIN [Permission] p ON p.Id = rp.PermissionId
+                FROM [rbac].[UserRole] ur
+                INNER JOIN [rbac].[User] u ON u.Id = ur.UserId
+                INNER JOIN [rbac].[RolePermission] rp ON rp.RoleId = ur.RoleId
+                INNER JOIN [rbac].[Permission] p ON p.Id = rp.PermissionId
                 WHERE u.ExternalId = @ExternalId AND u.IsActive = 1";
 
             CommandDefinition command = new(Sql, new { ExternalId = externalId }, cancellationToken: cancellationToken);

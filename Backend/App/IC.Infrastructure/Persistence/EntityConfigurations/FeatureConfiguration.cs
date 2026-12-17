@@ -8,7 +8,7 @@ namespace IC.Infrastructure.Persistence.EntityConfigurations
     {
         public void Configure(EntityTypeBuilder<Feature> builder)
         {
-            builder.ToTable(nameof(Feature));
+            builder.ToTable(nameof(Feature), "rbac");
 
             builder.HasKey(x => x.Id)
                 .HasName("PK_Feature_Id");

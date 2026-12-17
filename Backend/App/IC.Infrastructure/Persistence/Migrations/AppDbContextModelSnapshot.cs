@@ -57,7 +57,7 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UK_Feature_Name");
 
-                    b.ToTable("Feature", (string)null);
+                    b.ToTable("Feature", "rbac");
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.Permission", b =>
@@ -89,7 +89,7 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UK_Permission_Key");
 
-                    b.ToTable("Permission", (string)null);
+                    b.ToTable("Permission", "rbac");
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.Role", b =>
@@ -122,7 +122,7 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UK_Role_Name");
 
-                    b.ToTable("Role", (string)null);
+                    b.ToTable("Role", "rbac");
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.RolePermission", b =>
@@ -138,7 +138,7 @@ namespace IC.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PermissionId");
 
-                    b.ToTable("RolePermission", (string)null);
+                    b.ToTable("RolePermission", "rbac");
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.Test", b =>
@@ -213,11 +213,11 @@ namespace IC.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UpdatedBy");
 
-                    b.ToTable("User", (string)null);
+                    b.ToTable("User", "rbac");
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
                             {
-                                ttb.UseHistoryTable("UserHistory");
+                                ttb.UseHistoryTable("UserHistory", "rbac");
                                 ttb
                                     .HasPeriodStart("ValidFrom")
                                     .HasColumnName("ValidFrom");
@@ -258,11 +258,11 @@ namespace IC.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("UserRole", (string)null);
+                    b.ToTable("UserRole", "rbac");
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
                             {
-                                ttb.UseHistoryTable("UserRoleHistory");
+                                ttb.UseHistoryTable("UserRoleHistory", "rbac");
                                 ttb
                                     .HasPeriodStart("ValidFrom")
                                     .HasColumnName("ValidFrom");

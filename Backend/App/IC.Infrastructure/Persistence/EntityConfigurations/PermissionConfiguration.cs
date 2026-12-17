@@ -8,7 +8,7 @@ namespace IC.Infrastructure.Persistence.EntityConfigurations
     {
         public void Configure(EntityTypeBuilder<Permission> builder)
         {
-            builder.ToTable(nameof(Permission));
+            builder.ToTable(nameof(Permission), "rbac");
 
             builder.HasKey(x => x.Id)
                 .HasName("PK_Permission_Id");

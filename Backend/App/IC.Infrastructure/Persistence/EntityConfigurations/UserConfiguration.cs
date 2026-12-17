@@ -8,7 +8,7 @@ namespace IC.Infrastructure.Persistence.EntityConfigurations
     {
         public void Configure(EntityTypeBuilder<User> builder)
         {
-            builder.ToTable(nameof(User), b => b.IsTemporal(t =>
+            builder.ToTable(nameof(User), "rbac", b => b.IsTemporal(t =>
             {
                 t.HasPeriodStart("ValidFrom");
                 t.HasPeriodEnd("ValidTo");
