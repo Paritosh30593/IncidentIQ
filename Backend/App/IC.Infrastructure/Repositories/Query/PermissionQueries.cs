@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
-using IC.Application.RepositoryContracts.Query.Permission;
+using IC.Application.RepositoryContracts.Query;
 using IC.Infrastructure.Persistence.DBContext;
 
 namespace IC.Infrastructure.Repositories.Query

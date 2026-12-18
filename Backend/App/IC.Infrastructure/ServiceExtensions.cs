@@ -6,8 +6,7 @@ using IC.Infrastructure.Persistence.DBContext;
 using IC.Infrastructure.Persistence.Interceptors;
 using Microsoft.Data.SqlClient;
 using IC.Application.RepositoryContracts.Common;
-using IC.Application.RepositoryContracts.Query.Permission;
-using IC.Application.RepositoryContracts.Query.Test;
+using IC.Application.RepositoryContracts.Query;
 using IC.Infrastructure.Repositories.Common;
 using IC.Infrastructure.Repositories.Query;
 

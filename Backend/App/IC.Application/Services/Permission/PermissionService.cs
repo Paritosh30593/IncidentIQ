@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using IC.Application.RepositoryContracts.Query.Permission;
+using IC.Application.RepositoryContracts.Query;
 using IC.Application.ServiceContracts.Permission;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Primitives;

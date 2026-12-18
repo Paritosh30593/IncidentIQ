@@ -63,8 +63,14 @@ IC.Application
 │   └── ProductDto.cs
 ├── Services/
 │   ├── Product/
-│   │   ├── IProductService.cs
 │   │   └── ProductService.cs
+│   └── Test/
+│       └── TestService.cs
+├── ServiceContracts/
+│   ├── Product/
+│   │   └── IProductService.cs
+│   └── Test/
+│       └── ITestService.cs
 └── RepositoryContracts/
     ├── Query/
     │   └── IProductQueries.cs

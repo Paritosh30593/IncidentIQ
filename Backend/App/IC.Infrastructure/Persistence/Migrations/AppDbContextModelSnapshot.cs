@@ -123,6 +123,48 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UK_Role_Name");
 
                     b.ToTable("Role", "rbac");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Full system access, including feature and role-permission management.",
+                            IsSystem = true,
+                            Name = "SuperAdmin"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Full access to day-to-day administration, excluding feature and role-permission management.",
+                            IsSystem = true,
+                            Name = "Admin"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Manages incidents and reports within their team.",
+                            IsSystem = false,
+                            Name = "Manager"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Handles day-to-day incident work: view, create, and update incidents.",
+                            IsSystem = false,
+                            Name = "Agent"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "View-only access to incidents and reports. Default role for new users.",
+                            IsSystem = false,
+                            Name = "Viewer"
+                        });
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.RolePermission", b =>

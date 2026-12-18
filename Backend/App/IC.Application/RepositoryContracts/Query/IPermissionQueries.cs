@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IC.Application.RepositoryContracts.Query.Permission
+namespace IC.Application.RepositoryContracts.Query
 {
     public interface IPermissionQueries
     {
