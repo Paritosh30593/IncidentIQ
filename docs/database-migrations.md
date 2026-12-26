@@ -69,6 +69,8 @@ Identities:
    ALTER ROLE db_datawriter ADD MEMBER [pd-personal-projects-westus-02];
    GRANT EXECUTE TO [pd-personal-projects-westus-02];
    ```
+   The same statements, plus a verification query, are saved in [ManagedIdentity_Permissions.sql](../Backend/App/IC.Infrastructure/Persistence/Scripts/Publish/ManagedIdentity_Permissions.sql).
+
    For an existing installation, run the migration identity statements above before retrying the failed CD workflow. In particular, error 13538 on `ALTER TABLE ... SET (SYSTEM_VERSIONING = OFF)` indicates that the migration identity lacks the required permissions. EF will resume from the migrations recorded in `__EFMigrationsHistory`.
 3. **Azure RBAC for the firewall rule**: grant the migration identity a role that can create/delete SQL server firewall rules (for example `SQL Security Manager`) scoped to the SQL server `pd-practice` only.
 4. **GitHub**: set the repository variable `AZURE_MIGRATION_CLIENT_ID` to the migration identity's client ID. Optional `AZURE_SQL_RESOURCE_GROUP` if SQL is not in the same resource group as `ACR_RESOURCE_GROUP`.

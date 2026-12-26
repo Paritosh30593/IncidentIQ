@@ -19,7 +19,7 @@ export const Navbar = () => {
       className={`flex h-full flex-col border-r border-border bg-background p-2 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-60'
         }`}
     >
-      <div className="mb-5 flex items-center gap-2">
+      <div className={`${collapsed ? 'mb-2' : 'mb-5'} flex items-center gap-2`}>
         <NavLink
           to="/"
           aria-label="IncidentIQ home"
@@ -54,7 +54,7 @@ export const Navbar = () => {
             type="button"
             onClick={() => setCollapsed(false)}
             aria-label="Expand sidebar"
-            className="mb-5 flex items-center justify-center rounded-md p-2 text-foreground hover:bg-muted"
+            className="mb-2 flex items-center justify-center rounded-md p-2 text-foreground hover:bg-muted"
           >
             <FiChevronRight size={18} />
           </button>
