@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-This is early scaffolding, not a working application yet. `App.tsx` is still the unmodified Vite starter template, and several directories under `src/` exist only as empty placeholder files staking out an intended structure (see "Scaffolded but empty" below). Don't assume these files contain working code — check before building on them.
+Past the initial scaffolding stage: routing lives in `src/routes.tsx` as a `createBrowserRouter` route-object array (MSAL-gated via `RequireAuth`, `AppLayout` shell, pages lazy-loaded per route) — `App.tsx` just renders `<RouterProvider router={router} />`. `main.tsx` wraps `App` in `MsalClientProvider` and `QueryProvider`. A few directories under `src/` still exist only as empty placeholder files staking out an intended structure (see "Scaffolded but empty" below) — don't assume those specific files contain working code.
 
 This `Frontend/` directory is one part of the larger `IncidentIQ` repo, which also contains a `Backend/` (.NET 10 Clean Architecture API — see `../Backend/.claude/guidelines/architecture.md`) and a root `docker-compose.yml` for local orchestration.
 
@@ -14,6 +14,7 @@ The following guidelines provide standards and conventions for development in th
 
 - [Architecture Guidelines](./.claude/guidelines/architecture.md) — folder structure (`pages`, `components`, `features`, `providers`, `lib`) and where new code goes
 - [Coding Standards](./.claude/guidelines/coding-standards.md) — TypeScript/React conventions and the intended tech stack (axios, TanStack Query, Redux Toolkit, shadcn)
+- [Styling Guidelines](./.claude/guidelines/styling.md) — theme file layout (`palette`, `tokens`), light/dark theming, and which color tokens/Tailwind classes to use
 
 **DO NOT** add test cases for now
 
@@ -41,10 +42,10 @@ There is no test runner configured yet — see [Unit Testing Guidelines](./.clau
 
 ## Structure
 
-`src/main.tsx` mounts `App` (`src/App.tsx`) into `#root`. See [Architecture Guidelines](./.claude/guidelines/architecture.md) for the full intended folder layout (`pages`, `components`, `features`, `providers`, `lib`, `config`).
+`src/main.tsx` mounts `App` (`src/App.tsx`) into `#root`, wrapped in `MsalClientProvider` and `QueryProvider`. `App.tsx` renders the router from `src/routes.tsx`. See [Architecture Guidelines](./.claude/guidelines/architecture.md) for the full intended folder layout (`pages`, `components`, `features`, `providers`, `lib`, `config`) and the routing convention.
 
-None of `@azure/msal-*`, `@tanstack/react-query`, `axios`, `@reduxjs/toolkit`, or `shadcn` are in `package.json` yet — the providers, `httpClient`, and the tech-stack choices in the coding standards are all placeholders for planned dependencies, not yet installed.
+`@azure/msal-browser`, `@azure/msal-react`, `@tanstack/react-query`, `axios`, and `react-router` are now in `package.json` and in use (`RequireAuth`, `authConfig.ts`, `msal-provider.tsx`, `query-provider.tsx`, `httpClient.ts`). `@reduxjs/toolkit` and `shadcn` are still not installed — those tech-stack choices in the coding standards remain placeholders.
 
 ### Scaffolded but empty
 
-These files exist (0 bytes) as placeholders for the structure above and have no implementation yet: `src/config/authConfig.ts`, `src/features/feature1/api.ts`, `src/features/feature1/IFeature1.ts`, `src/lib/api/httpClient.ts`, `src/lib/utils.ts`, `src/pages/Home.tsx`, `src/providers/msal-provider.tsx`, `src/providers/query-provider.tsx`, plus the top-level `Dockerfile`, `.env`, and `.env.local`.
+These files still exist as 0-byte placeholders with no implementation yet: `src/features/feature1/api.ts`, `src/features/feature1/IFeature1.ts`, `src/lib/utils.ts`, `.env`. (`src/pages/Home.tsx` has been removed in favor of `src/pages/Dashboard.tsx`; `src/config/authConfig.ts`, `src/lib/api/httpClient.ts`, `src/providers/msal-provider.tsx`, `src/providers/query-provider.tsx`, `Dockerfile`, and `.env.local` are now implemented.)

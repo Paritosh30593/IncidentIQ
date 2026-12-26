@@ -3,21 +3,33 @@
 # ==============================================================================================
 name: CD Development
 
-# Additional GitHub Actions variables required by deploy-backend:
-#   AZURE_SQL_SERVER: Azure SQL server hostname, without tcp: or port
-#   AZURE_SQL_DATABASE: Azure SQL database name
-#   API_BASE_URL: Backend API base URL embedded in the frontend bundle at build time.
-#     Leave unset/empty — the backend is internal-only, so the frontend calls same-origin
-#     /api/* paths, which nginx.conf proxies internally to incidentiq-backend. Only set this
-#     if the backend is ever made externally reachable again.
-#   AZURE_SQL_RESOURCE_GROUP (optional): resource group of the SQL server, defaults to ACR_RESOURCE_GROUP
-# Additional variable required by migrate-database:
-#   AZURE_MIGRATION_CLIENT_ID: client ID of the migration identity (pd-az-sql-migrate-westus-02)
-# See docs/database-migrations.md for the one-time identity/SQL setup.
-# AZURE_CLIENT_ID is used for both GitHub OIDC login and the backend SQL identity.
+# GitHub Actions variables (vars.*):
+#   Shared:            AZURE_CLIENT_ID (GitHub OIDC login + backend SQL identity), AZURE_TENANT_ID,
+#                      AZURE_SUBSCRIPTION_ID, ACR_NAME, ACR_RESOURCE_GROUP, ACR_LOGIN_SERVER
+#   migrate-database:  AZURE_MIGRATION_CLIENT_ID (migration identity, pd-az-sql-migrate-westus-02),
+#                      AZURE_SQL_SERVER (hostname, without tcp: or port), AZURE_SQL_DATABASE
+#                      The SQL server is expected in ACR_RESOURCE_GROUP.
+#                      See docs/database-migrations.md for the one-time identity/SQL setup.
+#   deploy-backend:    AZURE_SQL_SERVER, AZURE_SQL_DATABASE, FRONTEND_ORIGIN, ENTRA_API_CLIENT_ID
+#                      Also reuses AZURE_SQL_SERVER/AZURE_SQL_DATABASE/AZURE_CLIENT_ID to build the
+#                      Serilog MSSqlServer sink connection string (Authentication=Active Directory
+#                      Managed Identity), since that sink opens its own SqlConnection directly from
+#                      config rather than going through the app's connection-string-builder code.
+#   frontend build:    API_BASE_URL - leave unset/empty. The backend is internal-only, so the frontend
+#                      calls same-origin /api/* paths, which nginx.conf proxies internally to
+#                      incidentiq-backend. Only set this if the backend is ever made externally
+#                      reachable again.
+#                      ENTRA_SPA_CLIENT_ID (frontend/SPA app registration, distinct from the shared
+#                      AZURE_CLIENT_ID). Reuses ENTRA_API_CLIENT_ID, FRONTEND_ORIGIN for MSAL
+#                      scope/redirect config. MSAL authority is hardcoded to /common/v2.0 in
+#                      authConfig.ts (login open to any tenant/personal account; API access still
+#                      restricted to our tenant by the single-tenant backend App Registration).
 
 on:
-  push:
+  # Runs once the CI workflow finishes on main/master, instead of racing it on push.
+  workflow_run:
+    workflows: ["CI Development"]
+    types: [completed]
     branches: [main, master]
   workflow_dispatch:
 
@@ -25,15 +37,33 @@ permissions:
   contents: read
 
 concurrency:
-  group: cd-dev-${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  BACKEND_IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/incidentiq-backend
+  FRONTEND_IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/incidentiq-frontend
+
 jobs:
+  # ============================================================================================
+  # Gate: only proceed when the triggering CI run succeeded (or this was a manual dispatch).
+  # workflow_run fires on both success and failure of CI, so this must be checked explicitly.
+  # ============================================================================================
+  gate:
+    name: Verify CI Passed
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: CI passed
+        run: echo "CI succeeded (or manual dispatch) - proceeding with deployment."
+
   # ============================================================================================
   # Build and publish Backend (.NET) container image to Azure Container Registry (ACR)
   # ============================================================================================
   backend:
     name: Build & Push Backend
+    needs: [gate]
     runs-on: ubuntu-latest
 
     permissions:
@@ -43,6 +73,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -57,15 +89,15 @@ jobs:
       - name: Log in to Azure Container Registry
         run: |
           az acr login \
-          --name "${{ vars.ACR_NAME }}" \
-          --resource-group "${{ vars.ACR_RESOURCE_GROUP }}" \
-          --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}"
+            --name "${{ vars.ACR_NAME }}" \
+            --resource-group "${{ vars.ACR_RESOURCE_GROUP }}" \
+            --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}"
 
       - name: Extract Docker metadata for Backend
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ vars.ACR_LOGIN_SERVER }}/incidentiq-backend
+          images: ${{ env.BACKEND_IMAGE }}
           tags: |
             type=raw,value=latest
             type=sha,prefix=
@@ -87,6 +119,7 @@ jobs:
   # ============================================================================================
   frontend:
     name: Build & Push Frontend
+    needs: [gate]
     runs-on: ubuntu-latest
 
     permissions:
@@ -96,6 +129,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -110,15 +145,15 @@ jobs:
       - name: Log in to Azure Container Registry
         run: |
           az acr login \
-          --name "${{ vars.ACR_NAME }}" \
-          --resource-group "${{ vars.ACR_RESOURCE_GROUP }}" \
-          --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}"
+            --name "${{ vars.ACR_NAME }}" \
+            --resource-group "${{ vars.ACR_RESOURCE_GROUP }}" \
+            --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}"
 
       - name: Extract Docker metadata for Frontend
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ vars.ACR_LOGIN_SERVER }}/incidentiq-frontend
+          images: ${{ env.FRONTEND_IMAGE }}
           tags: |
             type=raw,value=latest
             type=sha,prefix=
@@ -136,6 +171,9 @@ jobs:
           # which nginx.conf proxies to the internal-only backend Container App.
           build-args: |
             VITE_API_BASE_URL=${{ vars.API_BASE_URL }}
+            VITE_AZURE_CLIENT_ID=${{ vars.ENTRA_SPA_CLIENT_ID }}
+            VITE_AZURE_AUTH_APP_ID=${{ vars.ENTRA_API_CLIENT_ID }}
+            VITE_AZURE_HOST=${{ vars.FRONTEND_ORIGIN }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -145,6 +183,7 @@ jobs:
   # ============================================================================================
   migrate-database:
     name: Migrate Database
+    needs: [gate]
     runs-on: ubuntu-latest
 
     permissions:
@@ -158,20 +197,20 @@ jobs:
 
     env:
       SQL_RESOURCE_GROUP: ${{ vars.ACR_RESOURCE_GROUP }}
-      SQL_FQDN: ${{ vars.AZURE_SQL_SERVER }}
+      SQL_SERVER_FQDN: ${{ vars.AZURE_SQL_SERVER }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
-      - name: Build migrations
+      - name: Restore tools and build
         working-directory: Backend
         run: |
           dotnet tool restore
@@ -187,11 +226,12 @@ jobs:
       - name: Allow runner IP on SQL firewall
         run: |
           RUNNER_IP=$(curl -s https://api.ipify.org)
+          SQL_SERVER_NAME="${SQL_SERVER_FQDN%%.*}"
           echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
-          echo "SQL_SERVER_NAME=${SQL_FQDN%%.*}" >> "$GITHUB_ENV"
+          echo "SQL_SERVER_NAME=$SQL_SERVER_NAME" >> "$GITHUB_ENV"
           az sql server firewall-rule create \
             --resource-group "$SQL_RESOURCE_GROUP" \
-            --server "${SQL_FQDN%%.*}" \
+            --server "$SQL_SERVER_NAME" \
             --name "gha-migrate-${{ github.run_id }}" \
             --start-ip-address "$RUNNER_IP" --end-ip-address "$RUNNER_IP"
 
@@ -208,7 +248,7 @@ jobs:
               --project App/IC.Infrastructure \
               --startup-project App/IC.WebAPI \
               --configuration Release --no-build \
-              --connection "Server=tcp:${{ vars.AZURE_SQL_SERVER }},1433;Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=120;" \
+              --connection "Server=tcp:$SQL_SERVER_FQDN,1433;Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=120;" \
               2>&1 | tee "$RUNNER_TEMP/ef.log"; then
               exit 0
             fi
@@ -238,7 +278,6 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: read
       id-token: write
 
     steps:
@@ -250,11 +289,16 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy backend image and configure Azure SQL
+        # Serilog__WriteTo__1__Args__connectionString targets WriteTo[1] (MSSqlServer) in
+        # appsettings.json by array index - keep this in sync if that array's order changes.
+        # Unlike ConnectionStrings__IC, the auth mode is embedded directly in the string because
+        # the Serilog sink opens its own SqlConnection from config, bypassing ServiceExtensions.cs's
+        # connection-string-builder code that adds Managed Identity auth for EF/Dapper.
         run: |
           az containerapp update \
             --name incidentiq-backend \
             --resource-group "${{ vars.ACR_RESOURCE_GROUP }}" \
-            --image "${{ vars.ACR_LOGIN_SERVER }}/incidentiq-backend:latest" \
+            --image "$BACKEND_IMAGE:latest" \
             --set-env-vars \
               "AZURE_CLIENT_ID=${{ vars.AZURE_CLIENT_ID }}" \
               "AZURE_TENANT_ID=${{ vars.AZURE_TENANT_ID }}" \
@@ -262,7 +306,8 @@ jobs:
               "ConnectionStrings__IC=Server=tcp:${{ vars.AZURE_SQL_SERVER }},1433;Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;" \
               "CorsOrigins=${{ vars.FRONTEND_ORIGIN }}" \
               "AzureAd__TenantId=${{ vars.AZURE_TENANT_ID }}" \
-              "AzureAd__ClientId=${{ vars.ENTRA_API_CLIENT_ID }}"
+              "AzureAd__ClientId=${{ vars.ENTRA_API_CLIENT_ID }}" \
+              "Serilog__WriteTo__1__Args__connectionString=Server=tcp:${{ vars.AZURE_SQL_SERVER }},1433;Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};Authentication=Active Directory Managed Identity;User Id=${{ vars.AZURE_CLIENT_ID }};Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
 
   # ============================================================================================
   # Deploy the frontend image to its Container App
@@ -273,7 +318,6 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: read
       id-token: write
 
     steps:
@@ -289,7 +333,7 @@ jobs:
           az containerapp update \
             --name incidentiq-frontend \
             --resource-group "${{ vars.ACR_RESOURCE_GROUP }}" \
-            --image "${{ vars.ACR_LOGIN_SERVER }}/incidentiq-frontend:latest"
+            --image "$FRONTEND_IMAGE:latest"
 
   # ============================================================================================
   # Deployment Summary
@@ -302,7 +346,9 @@ jobs:
     steps:
       - name: Deployment Summary
         run: |
-          echo "### Deployment Status 🚀" >> $GITHUB_STEP_SUMMARY
-          echo "**Backend Image:** \`${{ vars.ACR_LOGIN_SERVER }}/incidentiq-backend:latest\` (deployed to Container App)" >> $GITHUB_STEP_SUMMARY
-          echo "**Frontend Image:** \`${{ vars.ACR_LOGIN_SERVER }}/incidentiq-frontend:latest\` (deployed to Container App)" >> $GITHUB_STEP_SUMMARY
-          echo "Backend and frontend Container Apps updated." >> $GITHUB_STEP_SUMMARY
+          {
+            echo "### Deployment Status 🚀"
+            echo "**Backend Image:** \`$BACKEND_IMAGE:latest\` (deployed to Container App)"
+            echo "**Frontend Image:** \`$FRONTEND_IMAGE:latest\` (deployed to Container App)"
+            echo "Backend and frontend Container Apps updated."
+          } >> "$GITHUB_STEP_SUMMARY"

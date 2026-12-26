@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+    width="36"
+    height="36"
+    viewBox="0 0 36 36"
+    fill="none"
+    aria-hidden="true"
+>
+<rect
+  width="36"
+  height="36"
+  rx="10"
+  fill="#1375a0"
+/>
+
+<path
+  d="M18 8 27 12v7c0 5.2-3.6 8.4-9 10-5.4-1.6-9-4.8-9-10v-7l9-4Z"
+  stroke="#ffffff"
+  stroke-width="2"
+/>
+
+<path
+  d="M12.5 19h3l1.8-4 2.4 8 1.8-4h2"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+/>
+</svg>

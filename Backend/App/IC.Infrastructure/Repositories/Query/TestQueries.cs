@@ -1,18 +1,19 @@
 using System;
+using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
-using IC.Application.RepositoryContracts.Query.Test;
+using Dapper;
+using IC.Application.RepositoryContracts.Query;
 using IC.Infrastructure.Persistence.DBContext;
-using Microsoft.EntityFrameworkCore;
 using TestEntity = IC.Domain.Entities.Test;
 
 namespace IC.Infrastructure.Repositories.Query
 {
     public class TestQueries : ITestQueries
     {
-        private readonly AppDbContext _context;
+        private readonly DapperContext _context;
 
-        public TestQueries(AppDbContext context)
+        public TestQueries(DapperContext context)
         {
             _context = context
                 ?? throw new ArgumentNullException(nameof(context));
@@ -20,9 +21,11 @@ namespace IC.Infrastructure.Repositories.Query
 
         public async Task<TestEntity> GetAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Tests
-                .AsNoTracking()
-                .FirstOrDefaultAsync(cancellationToken);
+            using IDbConnection connection = _context.CreateConnection();
+
+            CommandDefinition command = new("SELECT TOP (1) SampleText FROM [Test]", cancellationToken: cancellationToken);
+
+            return await connection.QueryFirstOrDefaultAsync<TestEntity>(command);
         }
     }
 }
