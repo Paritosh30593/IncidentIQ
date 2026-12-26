@@ -1,17 +1,6 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
-import { RequireAuth } from './components/common/RequireAuth';
-import { Home } from './pages/Home';
-import { Login } from './pages/Login';
+import { RouterProvider } from 'react-router';
+import { router } from './routes';
 
 export const App = () => {
-    return (
-        <BrowserRouter>
-            <Routes>
-                <Route path="/login" element={<Login />} />
-                <Route element={<RequireAuth />}>
-                    <Route path="/" element={<Home />} />
-                </Route>
-            </Routes>
-        </BrowserRouter>
-    )
+    return <RouterProvider router={router} />
 }

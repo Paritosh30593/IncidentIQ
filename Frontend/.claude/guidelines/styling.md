@@ -33,7 +33,7 @@ Component-scoped styles stay in `<ComponentName>.module.css` (see [Architecture 
 - Each token is declared on every theme selector so nested `.light`/`.dark` scopes re-resolve correctly.
 - `color-scheme` is set per theme so native controls and scrollbars follow it.
 - Palette files give sRGB values first, then a wide-gamut (P3/oklch) override inside `@supports` + `@media (color-gamut: p3)`. Keep that order.
-- There is no theme toggle or flash-prevention script yet; add both with the theme provider.
+- `src/providers/theme-provider.tsx` (`ThemeProvider`) owns the active theme: it reads `localStorage` (key `iiq-theme`, falling back to `prefers-color-scheme`) on mount, toggles the `light`/`dark` class on `<html>`, and persists changes. The context and `useTheme` hook live in `theme-context.ts` / `useTheme.ts` alongside it (split out so fast refresh only sees a component in the `.tsx` file). An inline script in `index.html` (same storage key/fallback) sets that class before the stylesheet renders, to avoid a flash of the wrong theme. `src/components/ui/ThemeToggle` is the toggle button; it calls `useTheme()` and is already wired into `Navbar` and `Login`.
 
 ## Using colors in components
 
