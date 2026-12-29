@@ -1,9 +1,12 @@
 using System;
 using IC.Application;
 using IC.Application.ServiceContracts.Common;
+using IC.Domain.Constants;
 using IC.Infrastructure;
+using IC.WebAPI.Authorization;
 using IC.WebAPI.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,7 +79,20 @@ namespace IC.WebAPI.StartupExtensions
                     };
                 });
 
-            builder.Services.AddAuthorizationBuilder();
+            builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+
+            AuthorizationBuilder authorizationBuilder = builder.Services.AddAuthorizationBuilder();
+
+            // One policy per code-defined key, so [Authorize(Policy = Permission.X)] resolves for every key
+            // and a new key cannot ship without a policy.
+            foreach (string permissionKey in Permission.All)
+            {
+                authorizationBuilder.AddPolicy(permissionKey, policy =>
+                {
+                    policy.RequireAuthenticatedUser();
+                    policy.AddRequirements(new PermissionRequirement(permissionKey));
+                });
+            }
 
             string[] corsOrigins = builder
                 .Configuration["CorsOrigins"]

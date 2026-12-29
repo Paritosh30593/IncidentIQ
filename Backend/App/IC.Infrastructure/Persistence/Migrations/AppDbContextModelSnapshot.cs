@@ -58,6 +58,17 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UK_Feature_Name");
 
                     b.ToTable("Feature", "rbac");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Administration of user accounts and their role assignments.",
+                            IsEnabled = true,
+                            Name = "User",
+                            UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.Permission", b =>
@@ -90,6 +101,43 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UK_Permission_Key");
 
                     b.ToTable("Permission", "rbac");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Description = "View user accounts and their role assignments.",
+                            FeatureId = 1,
+                            Key = "user:view"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Description = "Create user accounts.",
+                            FeatureId = 1,
+                            Key = "user:create"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Description = "Update user accounts.",
+                            FeatureId = 1,
+                            Key = "user:update"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Description = "Deactivate (soft-delete) user accounts.",
+                            FeatureId = 1,
+                            Key = "user:delete"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Description = "Assign and remove a user's roles.",
+                            FeatureId = 1,
+                            Key = "user:manage-roles"
+                        });
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.Role", b =>
@@ -115,12 +163,18 @@ namespace IC.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int>("Rank")
+                        .HasColumnType("int");
+
                     b.HasKey("Id")
                         .HasName("PK_Role_Id");
 
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasDatabaseName("UK_Role_Name");
+
+                    b.HasIndex("Rank")
+                        .HasDatabaseName("IDX_Role_Rank");
 
                     b.ToTable("Role", "rbac");
 
@@ -131,7 +185,8 @@ namespace IC.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Full system access, including feature and role-permission management.",
                             IsSystem = true,
-                            Name = "SuperAdmin"
+                            Name = "SuperAdmin",
+                            Rank = 10
                         },
                         new
                         {
@@ -139,7 +194,8 @@ namespace IC.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Full access to day-to-day administration, excluding feature and role-permission management.",
                             IsSystem = true,
-                            Name = "Admin"
+                            Name = "Admin",
+                            Rank = 20
                         },
                         new
                         {
@@ -147,7 +203,8 @@ namespace IC.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Manages incidents and reports within their team.",
                             IsSystem = false,
-                            Name = "Manager"
+                            Name = "Manager",
+                            Rank = 30
                         },
                         new
                         {
@@ -155,7 +212,8 @@ namespace IC.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Handles day-to-day incident work: view, create, and update incidents.",
                             IsSystem = false,
-                            Name = "Agent"
+                            Name = "Agent",
+                            Rank = 40
                         },
                         new
                         {
@@ -163,7 +221,8 @@ namespace IC.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "View-only access to incidents and reports. Default role for new users.",
                             IsSystem = false,
-                            Name = "Viewer"
+                            Name = "Viewer",
+                            Rank = 50
                         });
                 });
 
@@ -181,6 +240,83 @@ namespace IC.Infrastructure.Persistence.Migrations
                     b.HasIndex("PermissionId");
 
                     b.ToTable("RolePermission", "rbac");
+
+                    b.HasData(
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 1
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 2
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 3
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 4
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 5
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 1
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 2
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 3
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 4
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 5
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 1
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 2
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 3
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 4
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 5
+                        });
                 });
 
             modelBuilder.Entity("IC.Domain.Entities.Test", b =>

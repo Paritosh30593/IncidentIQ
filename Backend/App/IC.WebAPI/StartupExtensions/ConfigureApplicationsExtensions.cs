@@ -24,6 +24,11 @@ namespace IC.WebAPI.StartupExtensions
             app.UseSerilogRequestLogging();
 
             app.UseAuthentication();
+
+            // After authentication so the claims are available, before authorization so audit writes and
+            // permission checks share one resolved identity.
+            app.UseMiddleware<CurrentUserMiddleware>();
+
             app.UseAuthorization();
 
             app.MapControllers();

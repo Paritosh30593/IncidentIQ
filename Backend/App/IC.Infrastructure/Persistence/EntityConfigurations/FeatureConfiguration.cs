@@ -1,4 +1,5 @@
 using IC.Domain.Entities;
+using IC.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -26,6 +27,8 @@ namespace IC.Infrastructure.Persistence.EntityConfigurations
             builder.HasIndex(x => x.Name)
                 .IsUnique()
                 .HasDatabaseName("UK_Feature_Name");
+
+            builder.HasData(FeatureData.Features);
         }
     }
 }
