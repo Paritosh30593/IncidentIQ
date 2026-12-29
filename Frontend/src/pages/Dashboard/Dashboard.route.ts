@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router';
+import { redirect, type RouteObject } from 'react-router';
 
 const lazy = async () => {
   const { Dashboard } = await import('./Dashboard');
@@ -6,6 +6,6 @@ const lazy = async () => {
 };
 
 export const dashboardRoutes: RouteObject[] = [
-  { path: '/', lazy },
-  { path: '/dashboard', lazy },
+  { index: true, loader: () => redirect('/dashboard') },
+  { path: '/dashboard', lazy, handle: { crumb: 'Dashboard' } },
 ];

@@ -1,4 +1,5 @@
 using IC.Domain.Entities;
+using IC.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,6 +30,8 @@ namespace IC.Infrastructure.Persistence.EntityConfigurations
                 .HasForeignKey(x => x.FeatureId)
                 .HasConstraintName("FK_Permission_FeatureId_Feature_Id")
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasData(PermissionData.Permissions);
         }
     }
 }

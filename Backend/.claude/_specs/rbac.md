@@ -13,13 +13,13 @@ Users ──< UserRoles >── Roles ──< RolePermissions >── Permission
 - Identity comes from Entra ID. The access token's `oid` claim maps to `Users.ExternalId`.
 - Roles and permissions are never stored in the token.
 - Permissions are code-defined and seeded. Roles and their mappings are data and can be managed at runtime.
-- Features group permissions for UI/admin display and feature-flag-style enablement. Adding a Feature does **not** create a new enforceable permission — enforcement still requires a corresponding `[Authorize(Policy=...)]` check in code, and the Permission row itself is still synced from the Domain `Permissions` constants via the seeder. `SuperAdmin` manages Features and grants permissions to other roles; see "Roles" and "Seeding" below.
+- Features group permissions for UI/admin display and feature-flag-style enablement. Adding a Feature does **not** create a new enforceable permission — enforcement still requires a corresponding `[Authorize(Policy=...)]` check in code, and the Permission row itself is still synced from the Domain `Permission` constants via the seeder. `SuperAdmin` manages Features and grants permissions to other roles; see "Roles" and "Seeding" below.
 
 ## Layer placement (Clean Architecture)
 
 | Layer          | Contents                                                               |
 | -------------- | ---------------------------------------------------------------------- |
-| Domain         | Entities below, `Permissions` constants                                |
+| Domain         | Entities below, `Permission` constants                                |
 | Application    | `IPermissionService`, role-assignment commands/queries                 |
 | Infrastructure | EF Core configurations, migrations, seeding, permission cache          |
 | API            | Authorization policies/handler, `/api/me/permissions`, admin endpoints |
@@ -39,13 +39,16 @@ Users ──< UserRoles >── Roles ──< RolePermissions >── Permission
 
 ### Role
 
-| Property    | Type           | Constraints                               |
-| ----------- | -------------- | ----------------------------------------- |
-| Id          | int            | PK                                        |
-| Name        | string(100)    | Required, unique index                    |
-| Description | string(500)    | Optional                                  |
-| IsSystem    | bool           | System roles cannot be deleted or renamed |
-| CreatedAt   | DateTimeOffset | Required                                  |
+| Property    | Type           | Constraints                                                      |
+| ----------- | -------------- | ---------------------------------------------------------------- |
+| Id          | int            | PK                                                                 |
+| Name        | string(100)    | Required, unique index                                             |
+| Description | string(500)    | Optional                                                           |
+| IsSystem    | bool           | System roles cannot be deleted or renamed                          |
+| Rank        | int            | Required, non-unique index. Lowest number = highest privilege; drives "Role hierarchy and assignment scope" |
+| CreatedAt   | DateTimeOffset | Required                                                           |
+
+- `Rank` keeps the hierarchy data-driven rather than hardcoded in C#, so the assignment-scope rule below can be evaluated in SQL. Every custom role created at runtime must be given a rank. Seeded ranks are spaced by 10 so custom roles fit between them.
 
 ### Permission
 
@@ -66,7 +69,7 @@ Users ──< UserRoles >── Roles ──< RolePermissions >── Permission
 | IsEnabled             | bool           | Default true                          |
 | CreatedAt / UpdatedAt | DateTimeOffset | Required                              |
 
-- Managed exclusively by `SuperAdmin` (permission `features:manage`) via the admin UI — see "API contract".
+- Managed exclusively by `SuperAdmin` (permission `feature:manage`) via the admin UI — see "API contract".
 - A Feature only groups existing code-defined Permissions and optionally toggles their visibility; it does not itself grant access, and creating one does not create a new enforceable permission.
 
 ### UserRole (join)
@@ -112,27 +115,55 @@ b.Entity<Permission>()
 
 ## Permission key convention
 
-- Format: `<resource>:<action>`, lowercase, e.g. `incidents:create`, `reports:export`.
+- Format: `<resource>:<action>`, lowercase, e.g. `incident:create`, `report:export`.
+- `<resource>` is the primary entity name in singular kebab-case (`User` -> `user`, `AuditLog` -> `audit-log`); if there is no entity, use a singular noun. The grouping Feature is named after the entity (`User`).
 - Feature/action specific, never page specific.
 - Standard verbs: `view`, `create`, `update`, `delete`; domain verbs allowed (`assign`, `close`, `export`, `manage-roles`).
-- Keys are declared once in a static `Permissions` class in Domain; the seeder syncs the table from it.
+- Keys are declared once in a static `Permission` class in Domain; the seeder syncs the table from it.
 - Each key's `FeatureId` is assigned by the seeder based on a feature declared alongside the constant; Features are seeded first so the FK resolves.
 
 ## Seeding
 
-- Seed all `Feature` rows referenced by `Permissions` constants (idempotent upsert by `Name`), then seed all `Permissions` constants (idempotent upsert by `Key`).
+- Seed all `Feature` rows referenced by `Permission` constants (idempotent upsert by `Name`), then seed all `Permission` constants (idempotent upsert by `Key`).
 - Seed system roles (`SuperAdmin`, `Admin`, `Manager`, `Agent`, `Viewer`) with default permission mappings:
 
-| Role       | Permissions                                                              |
-| ---------- | ------------------------------------------------------------------------- |
-| SuperAdmin | all, including `features:manage` and `roles:manage-permissions`           |
-| Admin      | all, except `features:manage` and `roles:manage-permissions`              |
-| Manager    | incidents:view/create/update/assign/close, reports:view/export            |
-| Agent      | incidents:view/create/update                                              |
-| Viewer     | incidents:view, reports:view                                              |
+| Role       | Rank | Permissions                                                                                                      |
+| ---------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
+| SuperAdmin | 10   | all, including `feature:manage` and `role:manage-permissions`                                                    |
+| Admin      | 20   | all, except `feature:manage` and `role:manage-permissions`                                                       |
+| Manager    | 30   | incident:view/create/update/assign/close, report:view/export, user:view/create/update/delete/manage-roles       |
+| Agent      | 40   | incident:view/create/update                                                                                       |
+| Viewer     | 50   | incident:view, report:view                                                                                       |
 
-- `SuperAdmin` and `Admin` are both seeded with `IsSystem = true` (cannot be deleted or renamed). `features:manage` (create/edit Features) and `roles:manage-permissions` (edit a role's permission set) are exclusive to `SuperAdmin` — `Admin` cannot grant itself or others those permissions through the UI.
-- New users default to `Viewer` (least privilege).
+- `SuperAdmin` and `Admin` are both seeded with `IsSystem = true` (cannot be deleted or renamed). `feature:manage` (create/edit Features) and `role:manage-permissions` (edit a role's permission set) are exclusive to `SuperAdmin` — `Admin` cannot grant itself or others those permissions through the UI.
+- `Manager` holds the `user:*` keys so it can administer its own team, but those keys are **scoped** — a Manager may only act on Agent and Viewer users. See "Role hierarchy and assignment scope".
+- New users default to `Viewer` (least privilege). The default role (`SystemRole.DefaultRoleId`) must not be deletable, even though it is not `IsSystem`.
+- `Role` and `Feature` ids below 1000 are reserved for seed data; rows created at runtime start at 1000, so later seed migrations cannot collide with them.
+
+## Role hierarchy and assignment scope
+
+Holding `user:create`/`user:update`/`user:delete`/`user:manage-roles` says *that* an actor may
+administer users; `Role.Rank` says *which* users and *which* roles. An actor's **effective rank** is
+`MIN(Role.Rank)` across their active roles.
+
+| Actor      | May add / update / delete users holding | May grant or remove roles        |
+| ---------- | --------------------------------------- | -------------------------------- |
+| SuperAdmin | any role                                | any role                         |
+| Admin      | Admin, Manager, Agent, Viewer           | Admin, Manager, Agent, Viewer    |
+| Manager    | **Agent, Viewer only**                  | **Agent, Viewer only**           |
+| Agent      | — (holds no `user:*` keys)             | —                                |
+| Viewer     | — (holds no `user:*` keys)             | —                                |
+
+Equivalently, an actor may act on a target role whose `Rank` is greater than their own; acting on a
+**peer** (equal rank) is allowed only for `IsSystem` roles — which is exactly `SuperAdmin` and
+`Admin`. So an Admin may manage another Admin, but a Manager may not manage another Manager.
+
+- A request that targets a user above the actor's scope, or that would grant a role above it, is
+  rejected with `403` — the permission key alone is never sufficient.
+- The same boundary applies to a user's *current* roles and the roles being *assigned*: a Manager
+  cannot promote an Agent to Manager, nor edit a user who already holds Manager or above.
+- A request must not leave zero active users holding `SuperAdmin` (see "Enforcement").
+- An actor may not soft-delete themselves, nor lower their own effective rank.
 
 ## Effective permissions
 
@@ -149,9 +180,10 @@ var keys = await db.UserRoles
 
 ## Enforcement
 
-- Every endpoint uses `[Authorize(Policy = Permissions.X)]`, backed by a `PermissionRequirement` and `PermissionHandler` that call `IPermissionService`.
+- Every endpoint uses `[Authorize(Policy = Permission.X)]`, backed by a `PermissionRequirement` and `PermissionHandler` that call `IPermissionService`.
 - Return 401 when unauthenticated and 403 when authenticated but lacking permission.
 - Resource-level rules (e.g. only the assignee may close) use resource-based authorization on top of permissions.
+- User-administration commands must additionally enforce the rank boundary in "Role hierarchy and assignment scope" — the policy check grants the *capability*, the rank check limits its *scope*. Both return 403 on failure.
 - Role-assignment commands must reject a change that would leave zero users holding the `SuperAdmin` role, to prevent locking the system out of role/feature management entirely.
 
 ## API contract
@@ -162,17 +194,25 @@ var keys = await db.UserRoles
 {
   "userId": "guid",
   "roles": ["Manager"],
-  "permissions": ["incidents:create", "reports:view"]
+  "permissions": ["incident:create", "report:view"]
 }
 ```
 
-Admin endpoints (require `users:manage-roles` unless noted):
+Admin endpoints (require `user:manage-roles` unless noted):
 
 - `GET /api/roles`
 - `PUT /api/users/{id}/roles`
-- `PUT /api/roles/{id}/permissions` — requires `roles:manage-permissions` (`SuperAdmin` only)
+- `PUT /api/roles/{id}/permissions` — requires `role:manage-permissions` (`SuperAdmin` only)
 
-Feature admin endpoints (require `features:manage`, `SuperAdmin` only):
+User administration endpoints — all subject to the rank boundary above, so a Manager reaching an
+Admin or another Manager gets 403 despite holding the key:
+
+- `GET /api/users`, `GET /api/users/{id}` — require `user:view`
+- `POST /api/users` — requires `user:create`
+- `PUT /api/users/{id}` — requires `user:update`
+- `DELETE /api/users/{id}` — requires `user:delete`; soft delete (`IsActive = false`)
+
+Feature admin endpoints (require `feature:manage`, `SuperAdmin` only):
 
 - `GET /api/features`
 - `POST /api/features`

@@ -1,4 +1,5 @@
 using System;
+using IC.Domain.Constants;
 using IC.Domain.Entities;
 
 namespace IC.Infrastructure.Persistence.Seed
@@ -11,42 +12,47 @@ namespace IC.Infrastructure.Persistence.Seed
         [
             new Role
             {
-                Id = 1,
-                Name = "SuperAdmin",
+                Id = SystemRole.SuperAdminId,
+                Name = SystemRole.SuperAdmin,
                 Description = "Full system access, including feature and role-permission management.",
                 IsSystem = true,
+                Rank = SystemRole.SuperAdminRank,
                 CreatedAt = SeededAt
             },
             new Role
             {
-                Id = 2,
-                Name = "Admin",
+                Id = SystemRole.AdminId,
+                Name = SystemRole.Admin,
                 Description = "Full access to day-to-day administration, excluding feature and role-permission management.",
                 IsSystem = true,
+                Rank = SystemRole.AdminRank,
                 CreatedAt = SeededAt
             },
             new Role
             {
-                Id = 3,
-                Name = "Manager",
+                Id = SystemRole.ManagerId,
+                Name = SystemRole.Manager,
                 Description = "Manages incidents and reports within their team.",
                 IsSystem = false,
+                Rank = SystemRole.ManagerRank,
                 CreatedAt = SeededAt
             },
             new Role
             {
-                Id = 4,
-                Name = "Agent",
+                Id = SystemRole.AgentId,
+                Name = SystemRole.Agent,
                 Description = "Handles day-to-day incident work: view, create, and update incidents.",
                 IsSystem = false,
+                Rank = SystemRole.AgentRank,
                 CreatedAt = SeededAt
             },
             new Role
             {
-                Id = 5,
-                Name = "Viewer",
+                Id = SystemRole.ViewerId,
+                Name = SystemRole.Viewer,
                 Description = "View-only access to incidents and reports. Default role for new users.",
                 IsSystem = false,
+                Rank = SystemRole.ViewerRank,
                 CreatedAt = SeededAt
             }
         ];

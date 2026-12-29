@@ -21,9 +21,16 @@ namespace IC.Infrastructure.Persistence.EntityConfigurations
             builder.Property(x => x.Description)
                 .HasMaxLength(500);
 
+            builder.Property(x => x.Rank)
+                .IsRequired();
+
             builder.HasIndex(x => x.Name)
                 .IsUnique()
                 .HasDatabaseName("UK_Role_Name");
+
+            // Non-unique: future custom roles may share a privilege tier.
+            builder.HasIndex(x => x.Rank)
+                .HasDatabaseName("IDX_Role_Rank");
 
             builder.HasData(RoleData.Roles);
         }

@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using IC.Infrastructure.Persistence.DBContext;
 using IC.Infrastructure.Persistence.Interceptors;
 using Microsoft.Data.SqlClient;
+using IC.Application.RepositoryContracts.Command;
 using IC.Application.RepositoryContracts.Common;
 using IC.Application.RepositoryContracts.Query;
+using IC.Infrastructure.Repositories.Command;
 using IC.Infrastructure.Repositories.Common;
 using IC.Infrastructure.Repositories.Query;
 
@@ -54,6 +56,8 @@ namespace IC.Infrastructure
             services.AddScoped<IDapperUnitOfWork, DapperUnitOfWork>();
             services.AddScoped<ITestQueries, TestQueries>();
             services.AddScoped<IPermissionQueries, PermissionQueries>();
+            services.AddScoped<IUserQueries, UserQueries>();
+            services.AddScoped<IUserCommands, UserCommands>();
         }
     }
 }

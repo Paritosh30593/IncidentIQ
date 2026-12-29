@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using IC.Application.Exceptions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -17,7 +18,9 @@ namespace IC.WebAPI.Middleware
             [typeof(ArgumentNullException)] = StatusCodes.Status400BadRequest,
             [typeof(ArgumentOutOfRangeException)] = StatusCodes.Status400BadRequest,
             [typeof(UnauthorizedAccessException)] = StatusCodes.Status401Unauthorized,
+            [typeof(ForbiddenException)] = StatusCodes.Status403Forbidden,
             [typeof(KeyNotFoundException)] = StatusCodes.Status404NotFound,
+            [typeof(ConflictException)] = StatusCodes.Status409Conflict,
         };
 
         public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
