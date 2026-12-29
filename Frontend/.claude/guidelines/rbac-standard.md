@@ -7,7 +7,7 @@ Early scaffolding. This is intended direction for how role-based access control 
 ## Core model
 
 - **Roles** are the set of named roles a user can hold (e.g. `Admin`, `Manager`, `Agent`, `Viewer`). Roles come from the authenticated identity — with MSAL (see `src/config/authConfig.ts`), from token claims (e.g. `roles` / app roles on the ID token), not from local component state.
-- **Permissions** are the fine-grained actions/visibility checks components actually care about (e.g. `incidents:create`, `incidents:delete`, `reports:view`). Components should check **permissions**, not roles, directly — roles are a backend/identity concept that resolves to a set of permissions, so UI code stays correct even if role-to-permission mappings change.
+- **Permissions** are the fine-grained actions/visibility checks components actually care about (e.g. `incident:create`, `incident:delete`, `report:view`). Components should check **permissions**, not roles, directly — roles are a backend/identity concept that resolves to a set of permissions, so UI code stays correct even if role-to-permission mappings change.
 
 ## Single source of truth
 
@@ -21,9 +21,9 @@ Early scaffolding. This is intended direction for how role-based access control 
 - Author the map nested by feature, not as a flat permission string array — this keeps it readable as features grow:
   ```ts
   export const ROLE_PERMISSIONS: Record<Role, Partial<Record<Feature, Action[]>>> = {
-    Admin: { incidents: ['create', 'delete'], reports: ['view'] },
-    Manager: { incidents: ['create'], reports: ['view'] },
-    Agent: { incidents: ['create'] },
+    Admin: { incident: ['create', 'delete'], report: ['view'] },
+    Manager: { incident: ['create'], report: ['view'] },
+    Agent: { incident: ['create'] },
     Viewer: {},
   };
   ```
@@ -34,15 +34,15 @@ Early scaffolding. This is intended direction for how role-based access control 
 ## Component-level checks
 
 - Check permissions at the component level, before rendering — gate at the point a component would otherwise render restricted UI, not only at the route/page level. Page-level guards are not sufficient on their own since a page can contain a mix of visible and restricted sub-components.
-- Prefer a small wrapper/guard component (e.g. `<RequirePermission permission="incidents:delete">...</RequirePermission>`) or a hook (`const canDelete = usePermission('incidents:delete')`) over ad-hoc conditionals scattered through JSX, so the check reads the same way everywhere.
+- Prefer a small wrapper/guard component (e.g. `<RequirePermission permission="incident:delete">...</RequirePermission>`) or a hook (`const canDelete = usePermission('incident:delete')`) over ad-hoc conditionals scattered through JSX, so the check reads the same way everywhere.
 - A failed check should render nothing (or an explicit fallback), not a disabled/broken version of the UI — don't rely on hiding via CSS.
 - Remember this is a UI-visibility concern only: the backend must independently enforce the same permissions, since frontend checks can be bypassed.
 
 ## Page-level feature scope
 
-- Each page declares the feature(s) it uses, as an array (a page can combine more than one, e.g. an incidents page embedding a reports widget: `features: ['incidents', 'reports']`). Provide this via route metadata or a context provider wrapping the page.
+- Each page declares the feature(s) it uses, as an array (a page can combine more than one, e.g. an incidents page embedding a reports widget: `features: ['incident', 'report']`). Provide this via route metadata or a context provider wrapping the page.
 - Components under that page can then call `usePermission('create')` — the hook resolves `'create'` against each of the page's declared feature scopes without the caller repeating the feature prefix.
-- Disambiguation: if more than one of the page's declared features defines the same action name (e.g. both `incidents` and `reports` have `view`), an unscoped call is ambiguous — the hook should throw/warn in that case rather than silently picking one, forcing the caller to use the explicit `'reports:view'` form instead.
+- Disambiguation: if more than one of the page's declared features defines the same action name (e.g. both `incident` and `report` have `view`), an unscoped call is ambiguous — the hook should throw/warn in that case rather than silently picking one, forcing the caller to use the explicit `'report:view'` form instead.
 - A component that's genuinely cross-feature (e.g. a shared sidebar not tied to one page's scope) should always use the explicit `'feature:action'` form rather than relying on page scope.
 
 ## Keeping the map current
